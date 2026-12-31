@@ -53,9 +53,10 @@ def running(args, env, base, log):
                 time.sleep(.25)
             else:
                 raise AssertionError("jar startup failed: " + log.read_text(encoding="utf-8", errors="replace")[-4000:])
-            yield
+            yield process
         finally:
-            process.terminate()
+            if process.poll() is None:
+                process.terminate()
             try:
                 process.wait(15)
             except subprocess.TimeoutExpired:
@@ -63,31 +64,34 @@ def running(args, env, base, log):
                 process.wait()
 
 
-def seed(database, github_port, gitlab_port):
+def seed(database, github_port=None, gitlab_port=None):
     with closing(sqlite3.connect(database)) as db:
-        db.executescript(f"""
+        db.executescript("""
             CREATE TABLE review_record(id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER NOT NULL,
                 merge_request_iid INTEGER NOT NULL, outcome TEXT NOT NULL, reason TEXT, occurred_at TEXT NOT NULL);
             CREATE TABLE finding(id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER NOT NULL,
                 merge_request_iid INTEGER NOT NULL, discussion_id INTEGER NOT NULL, path TEXT, new_line INTEGER,
                 old_line INTEGER, category TEXT, citation TEXT, comment_body TEXT NOT NULL, head_sha TEXT NOT NULL);
-            CREATE TABLE repository_profile(
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                platform TEXT NOT NULL,
-                remote_id INTEGER NOT NULL,
-                full_name TEXT NOT NULL,
-                url TEXT NOT NULL UNIQUE,
-                standard_paths TEXT NOT NULL,
-                spec_paths TEXT NOT NULL,
-                UNIQUE(platform, remote_id)
-            );
             INSERT INTO review_record VALUES(1001,9,3,'SUCCESS',NULL,'2026-10-15T09:00:00Z');
             INSERT INTO finding VALUES(2001,9,3,71,'main.go',7,NULL,'缺陷','错误处理','历史发现','old-head');
-            INSERT INTO repository_profile(id, platform, remote_id, full_name, url, standard_paths, spec_paths)
-            VALUES
-              (50, 'gitlab', 750, 'legacy/sub/order', 'http://127.0.0.1:{gitlab_port}/legacy/sub/order', 'CODING_STANDARD.md', ''),
-              (51, 'github', 851, 'legacy/portal', 'https://127.0.0.1:{github_port}/legacy/portal', '', '');
         """)
+        if github_port is not None and gitlab_port is not None:
+            db.executescript(f"""
+                CREATE TABLE repository_profile(
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    platform TEXT NOT NULL,
+                    remote_id INTEGER NOT NULL,
+                    full_name TEXT NOT NULL,
+                    url TEXT NOT NULL UNIQUE,
+                    standard_paths TEXT NOT NULL,
+                    spec_paths TEXT NOT NULL,
+                    UNIQUE(platform, remote_id)
+                );
+                INSERT INTO repository_profile(id, platform, remote_id, full_name, url, standard_paths, spec_paths)
+                VALUES
+                  (50, 'gitlab', 750, 'legacy/sub/order', 'http://127.0.0.1:{gitlab_port}/legacy/sub/order', 'CODING_STANDARD.md', ''),
+                  (51, 'github', 851, 'legacy/portal', 'https://127.0.0.1:{github_port}/legacy/portal', '', '');
+            """)
 
 
 def wait_job(api, repo_id, expected_count=1):
@@ -224,6 +228,13 @@ def main():
                            headers={"X-Gitlab-Event": "Merge Request Hook", "X-Gitlab-Token": gamma_rotated_secret})[0] == 202
             gamma_jobs = wait_job(api, gamma["id"], 1)
             assert len(gamma_jobs) == 1 and gamma_jobs[0]["status"] == "SUCCEEDED" and gamma_jobs[0]["source"] == "webhook"
+            gamma_detail = api(f"/api/repositories/{gamma['id']}/jobs/{gamma_jobs[0]['id']}")
+            expected_mr_url = f"{gamma_url}/-/merge_requests/61"
+            assert gamma_detail["changeUrl"] == expected_mr_url, gamma_detail
+            assert gamma_detail["result"]["availability"] == "RECORDED" and gamma_detail["result"]["publishedCount"] == 1
+            assert len(gamma_detail["result"]["findings"]) == 1
+            disc_url = gamma_detail["result"]["findings"][0]["discussionUrl"]
+            assert disc_url and disc_url.startswith(expected_mr_url + "#note_"), gamma_detail
 
             fixture.verify_inputs(expected_gitlab_mrs=(61,))
             payload = {"action": "opened", "number": ALPHA.number,
