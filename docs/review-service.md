@@ -37,6 +37,7 @@ GitHub 行评论使用原生 review thread，概览评论发在 PR 会话中。�
 - `OPENAI_BASE_URL`：OpenAI 兼容模型服务根地址。本项目配置会追加 `/v1/chat/completions`，这里填写到主机及端口，避免重复 `/v1`。
 - `OPENAI_API_KEY`：模型服务凭据。
 - `OPENAI_MODEL`：服务实际提供的模型名称。
+- `REVIEW_AI_READ_TIMEOUT`（`review.ai.read-timeout`）：模型单次 HTTP 响应体读取超时，默认 `600s`（10 分钟），适配默认带思维链推理的模型。
 - `REVIEW_STANDARDS_BRANCH`：规范分支，例如 `dev`。空值时使用被审查仓库的默认分支。
 
 模型调用使用文本 JSON 契约，不依赖函数工具。每次从规范分支的固定提交重新选择并读取编码规范；合并请求中尚未生效的规范修改不会改变这次审查依据。lint 配置、依赖目录和生成目录不当作编码规范。

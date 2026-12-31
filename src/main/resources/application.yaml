@@ -35,6 +35,9 @@ spring:
 
 # diff 未就绪时的重试。超过 max-attempts 后留下一条失败概览讨论。
 review:
+  ai:
+    # 非流式调用深度思考模型时的单次响应体读取超时。
+    read-timeout: ${REVIEW_AI_READ_TIMEOUT:600s}
   github:
     repository: ${REVIEW_GITHUB_REPOSITORY:User0Xin/code-review-agent}
     repository-id: ${REVIEW_GITHUB_REPOSITORY_ID:1418627378}

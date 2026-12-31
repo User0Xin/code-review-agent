@@ -89,6 +89,7 @@ npm --prefix web run dev
 | `OPENAI_BASE_URL` | `https://api.openai.com` | OpenAI 兼容模型服务根地址；Spring AI 会自动拼接 `/v1/chat/completions`，**请勿重复添加 `/v1`** |
 | `OPENAI_API_KEY` | `dev` | 模型服务访问密钥 |
 | `OPENAI_MODEL` | `gpt-6.1-sol` | 模型服务实际提供的模型名称 |
+| `REVIEW_AI_READ_TIMEOUT`（`review.ai.read-timeout`） | `600s` | 模型单次非流式 HTTP 响应体读取超时（适配长推理耗时模型） |
 | `REVIEW_GITHUB_TOKEN` | 空 | GitHub 出站访问令牌（需目标被审查仓库 Contents 只读、Pull requests 读写权限） |
 | `REVIEW_GITHUB_WEBHOOK_SECRET` | 空 | GitHub 入站 Webhook HMAC-SHA256 签名密钥（`X-Hub-Signature-256`） |
 | `REVIEW_GITHUB_REPOSITORY` / `REVIEW_GITHUB_REPOSITORY_ID` | `User0Xin/code-review-agent` / `1418627378` | 未在工作台登记时的单仓库兼容目标名称与数字 ID |
