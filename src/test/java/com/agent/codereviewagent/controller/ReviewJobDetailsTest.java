@@ -101,6 +101,30 @@ class ReviewJobDetailsTest {
     }
 
     @Test
+    void intranetHttpGitlabLinksAreSupportedWhileHttpGithubRemainsUntrusted() throws Exception {
+        String intranetGitlabUrl = "http://10.20.30.40:18080/gitlab/parent/subgroup/repository";
+        jdbc.update("UPDATE repository_profile SET url=?,full_name='parent/subgroup/repository' WHERE id=3", intranetGitlabUrl);
+        when(remote.createOverviewDiscussion(77, 17, "intranet-finding")).thenReturn(9877L);
+        long gitlabJob = run(3, 17, "intranet-finding");
+        String expectedChangeUrl = intranetGitlabUrl + "/-/merge_requests/17";
+
+        mvc.perform(get("/api/repositories/3/jobs/" + gitlabJob).header("Authorization", "Bearer detail-test"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.repository.url").value(intranetGitlabUrl))
+                .andExpect(jsonPath("$.data.changeUrl").value(expectedChangeUrl))
+                .andExpect(jsonPath("$.data.result.findings[0].discussionUrl").value(expectedChangeUrl + "#note_9877"));
+
+        jdbc.update("UPDATE repository_profile SET url='http://github.com/team/repo1' WHERE id=1");
+        long githubJob = run(1, 18, "http-github");
+        assertThatThrownBy(() -> details.get(1, githubJob))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("仓库链接不可信");
+        mvc.perform(get("/api/repositories/1/jobs/" + githubJob).header("Authorization", "Bearer detail-test"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value(500));
+    }
+
+    @Test
     void exactRoundsAndPlatformsRemainIsolatedAndZeroIsDifferentFromUnknown() throws Exception {
         long first = run(1, 7, "first");
         jdbc.update("UPDATE workbench_job SET finished_at=? WHERE id=?", PAST, first);

@@ -26,12 +26,18 @@ public class GitlabRevisionClient implements RevisionClient {
 
     private final GitlabProperties properties;
     private final ObjectMapper json;
-    private final HttpClient http = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10)).version(HttpClient.Version.HTTP_1_1).build();
+    private final HttpClient http;
 
     public GitlabRevisionClient(GitlabProperties properties, ObjectMapper json) {
+        this(properties, json, GitlabHttpClients.create(properties));
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public GitlabRevisionClient(GitlabProperties properties, ObjectMapper json,
+                                @org.springframework.beans.factory.annotation.Qualifier("gitlabHttpClient") HttpClient http) {
         this.properties = properties;
         this.json = json;
+        this.http = http;
     }
 
     @Override

@@ -2,7 +2,7 @@
 
 需求：[Issue #36](https://github.com/User0Xin/code-review-agent/issues/36)。基线 `c70dc1ca4c81469bf83259cbaf77ff4c623d1a5d`，分支 `cindy/radiant-colden`，共享工作树 `radiant-colden`。2026-11-19 直接查询远端 main 和 #35 的 mergeCommit，均为该基线。
 
-集成目录：`C:/Users/admin/Desktop/学习/myproject/code-review-agent/code-review-agent/.cindy-worktrees/radiant-colden`。
+集成目录：仓库根目录下的独立工作树 `.cindy-worktrees/radiant-colden`。
 
 ## 缺陷与复验
 
@@ -34,10 +34,8 @@
 | `python scripts/workbench-smoke/run.py --browser <系统Chrome> --artifacts target/review-browser` | 真实 jar 双仓库配置、Skill、成功/失败、刷新、重启和桌面/320px PASS | review-jar-browser.log |
 | `python scripts/workbench-smoke/details_check.py --browser <系统Chrome> --artifacts target/review-details` | 真实 jar 详情、部分发布、同 SHA 两轮、连点重试、返回 ID、最新 SHA/配置、旧候选历史不关联、GET 乱序、两种恢复窗口 PASS | review-jar-details.log、review-jar-details-final.log |
 
-真实详情截图 `target/review-details/details-1440.png` 与 `details-320.png` 已目视复核，长 SHA/路径/正文可换行、无横向页面溢出，HTML 片段按文本显示。浏览器脚本均退出并清理自身服务。
+真实详情截图 `target/review-details/details-1440.png` 与 `details-320.png` 已目视复核，长 SHA/路径/正文可换行、无横向页面溢出，HTML 片段按文本显示。浏览器脚本均退出并清理自身服务。日志、图片、数据库和构建产物不纳入提交。
 
-冻结时 177 个源码/测试/脚本/契约文件的清单指纹为 `916747b1b4ac225339a60cbfb2054fa56017c83f4395083f78b93b9fa8146fc7`，保存在 `target/review-evidence/review-tree.json`。构建后逐文件核对，产品源码无漂移；仅独立测试 fixture 补充捕获强制终止客户端时的预期断连噪声，该脚本另行完整复跑。生产 jar SHA-256 为 `273ab47225c676aad4e8288f70bbad8f881470db830413a6b3cd535d629d68f2`。日志、图片、数据库和产物不纳入提交。
-
-本报告记录本地验收；提交 SHA、远端 PR head、CI 和评审线程由发布后回读结果另行报告。授权止于向 main 创建 PR，不合并。
+与 `origin/main`（`#39`）合流后全量复验：合并数据库迁移、补齐内网 `http://` GitLab 被审查仓库的任务详情与讨论外链兼容、收敛 `scripts/workbench-smoke/` 双端口替身与四套验收脚本后，前端 `lint:check` / `format:check` / `build`、`mvn -B -ntp clean test`、`mvn -B -ntp test` 与 `mvn -B -ntp -Pproduction clean package` 共 **215 项**测试全部通过（0 失败/错误/跳过，单包生产 JAR `target/code-review-agent-0.0.1-SNAPSHOT.jar` SHA256 为 `5070b61fff314253acb1ba041226efbd545bb1d5094d2d70cf1806b2649fffe8`）；`python3 web/tests/review_details_browser.py`、`python3 scripts/workbench-smoke/jar_check.py`（含内网 HTTP GitLab 任务详情与讨论外链核验）、`python3 scripts/workbench-smoke/run.py --artifacts target/workbench-smoke`、`python3 scripts/workbench-smoke/details_check.py --artifacts target/details-check` 全部通过。
 
 平台和模型使用本机替身；不证明真实 GitHub/GitLab 权限或在线模型表现。恢复窗口涉及跨系统不确定性，不能承诺远端评论严格恰好一次。

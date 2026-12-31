@@ -36,7 +36,7 @@ public class ReviewWebhookController {
         this.review = review;
         this.repositories = repositories;
         this.jobs = jobs;
-        this.secret = secret;
+        this.secret = secret == null ? "" : secret;
     }
 
     @PostMapping("/merge-requests")
@@ -44,25 +44,33 @@ public class ReviewWebhookController {
             @RequestHeader(value = "X-Gitlab-Event", required = false) String gitlabEvent,
             @RequestHeader(value = "X-Gitlab-Token", required = false) String token,
             @RequestBody(required = false) MergeRequestWebhookRequest request, HttpServletResponse response) {
-        if (!secret.isBlank() && (token == null || !MessageDigest.isEqual(secret.getBytes(StandardCharsets.UTF_8),
-                token.getBytes(StandardCharsets.UTF_8)))) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "GitLab webhook 密钥无效");
-        }
         if ("Merge Request Hook".equals(gitlabEvent) && request != null && "merge_request".equals(request.objectKind())
-                && request.project() != null && request.project().id() != null && request.objectAttributes() != null) {
+                && request.project() != null && request.project().id() != null) {
             var profile = repositories.find("gitlab", request.project().id());
             if (profile.isPresent()) {
-                if (secret.isBlank()) {
+                // 已登记仓库优先采用该仓库的独立密钥；仅在其为空时回退服务端全局密钥。
+                var registered = profile.get();
+                String effectiveSecret = registered.webhookSecret() != null && !registered.webhookSecret().isBlank()
+                        ? registered.webhookSecret() : secret;
+                if (effectiveSecret.isBlank()) {
                     throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "已登记的仓库须设置 GitLab webhook 密钥");
                 }
+                if (token == null || !MessageDigest.isEqual(effectiveSecret.getBytes(StandardCharsets.UTF_8),
+                        token.getBytes(StandardCharsets.UTF_8))) {
+                    throw new ResponseStatusException(HttpStatus.FORBIDDEN, "GitLab webhook 密钥无效");
+                }
                 var attr = request.objectAttributes();
-                if (attr.iid() != null && attr.iid() > 0 && attr.startsReview()) {
-                    if (jobs.webhook(profile.get(), attr.iid(), attr.lastCommit() == null ? null : attr.lastCommit().id()) != null) {
-                        response.setStatus(HttpStatus.ACCEPTED.value());
-                    }
+                if (attr != null && attr.iid() != null && attr.iid() > 0 && attr.startsReview()) {
+                   if (jobs.webhook(registered, attr.iid(), attr.lastCommit() == null ? null : attr.lastCommit().id()) != null) {
+                       response.setStatus(HttpStatus.ACCEPTED.value());
+                   }
                 }
                 return Result.success();
             }
+        }
+        if (!secret.isBlank() && (token == null || !MessageDigest.isEqual(secret.getBytes(StandardCharsets.UTF_8),
+                token.getBytes(StandardCharsets.UTF_8)))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "GitLab webhook 密钥无效");
         }
         review.accept(gitlabEvent, request);
         return Result.success();

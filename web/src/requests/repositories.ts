@@ -25,3 +25,6 @@ export function updateSkill(
 export function restoreSkill(id: number, slot: SkillSlot) {
   return request<Repository>({ url: '/repositories/' + id + '/skills/' + slot, method: 'DELETE' })
 }
+export function rotateWebhookSecret(id: number) {
+  return request<Repository>({ url: '/repositories/' + id + '/webhook-secret', method: 'POST' })
+}

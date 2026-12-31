@@ -20,9 +20,19 @@ STAMP = "2026-11-19T08:00:00Z"
 TOKEN = "local-browser-fixture-only"
 REPOS = [
     {"id": 7, "platform": "github", "remoteId": 555, "fullName": "sample/alpha",
-     "url": "https://github.com/sample/alpha", "standardPaths": [], "specPaths": [], "skills": []},
+     "url": "https://github.com/sample/alpha", "standardPaths": [], "specPaths": [],
+     "reviewPrompt": "", "webhookPath": None, "webhookSecret": None, "skills": []},
     {"id": 9, "platform": "gitlab", "remoteId": 555, "fullName": "group/beta",
-     "url": "https://gitlab.example.test/root/group/beta", "standardPaths": [], "specPaths": [], "skills": []},
+     "url": "https://gitlab.example.test/root/group/beta", "standardPaths": [], "specPaths": [],
+     "reviewPrompt": "1. 金额计算必须使用 BigDecimal",
+     "webhookPath": "/gitlab/webhooks/merge-requests", "webhookSecret": "g" * 43, "skills": []},
+    {"id": 11, "platform": "gitlab", "remoteId": 556, "fullName": "dept/team/payment",
+     "url": "http://10.20.30.40:18080/gitlab/dept/team/payment", "standardPaths": [], "specPaths": [],
+     "reviewPrompt": "1. 禁止在循环内调用远程接口",
+     "webhookPath": "/gitlab/webhooks/merge-requests", "webhookSecret": "h" * 43, "skills": []},
+    {"id": 12, "platform": "github", "remoteId": 557, "fullName": "sample/insecure",
+     "url": "http://github.com/sample/insecure", "standardPaths": [], "specPaths": [],
+     "reviewPrompt": "", "webhookPath": None, "webhookSecret": None, "skills": []},
 ]
 
 
@@ -57,8 +67,13 @@ def detail(job_id=101, repo=REPOS[0], status="FAILED"):
 
 
 def fixtures():
-    data = {(7, 101): detail(), (9, 101): detail(repo=REPOS[1])}
-    for job_id in range(102, 113):
+    data = {
+        (7, 101): detail(),
+        (9, 101): detail(repo=REPOS[1]),
+        (11, 101): detail(repo=REPOS[2]),
+        (12, 101): detail(repo=REPOS[3]),
+    }
+    for job_id in range(102, 114):
         data[7, job_id] = detail(job_id)
     zero = data[7, 102]
     zero["job"] = job(102, status="SUCCEEDED")
@@ -91,6 +106,8 @@ def fixtures():
     data[7, 111]["retry"]["activeJobId"] = 105
     data[7, 112]["changeUrl"] = "https://evil.example.test/steal"
     data[7, 112]["result"]["findings"][0]["discussionUrl"] = "javascript:alert(1)"
+    data[7, 113]["changeUrl"] = "http://github.com/sample/alpha/pull/42"
+    data[7, 113]["result"]["findings"][0]["discussionUrl"] = "http://github.com/sample/alpha/pull/42#issuecomment-28"
     return data
 
 
@@ -278,6 +295,26 @@ def run(options, origin):
             expect(panel).not_to_contain_text("审查完成")
             open_job(112)
             expect(panel.get_by_role("link")).to_have_count(0)
+            open_job(113)
+            expect(panel.get_by_role("link")).to_have_count(0)
+
+            # Intranet HTTP GitLab renders trusted MR + #note_<id> links, while HTTP GitHub never renders links.
+            el("repo-select").select_option("11")
+            expect(el("review-job-101").get_by_role("link", name="MR #42")).to_have_attribute(
+                "href", change_url(REPOS[2])
+            )
+            open_job(101)
+            expect(panel.get_by_role("link", name="MR #42 · 打开平台")).to_have_attribute(
+                "href", change_url(REPOS[2])
+            )
+            expect(panel.get_by_role("link", name="查看已发布评论")).to_have_attribute(
+                "href", change_url(REPOS[2]) + "#note_28"
+            )
+            el("repo-select").select_option("12")
+            expect(el("review-job-101").get_by_role("link")).to_have_count(0)
+            open_job(101)
+            expect(panel.get_by_role("link")).to_have_count(0)
+            el("repo-select").select_option("7")
 
             # Existing activity only navigates, without another POST.
             open_job(111)

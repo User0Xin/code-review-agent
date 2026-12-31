@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
+import lombok.ToString;
 
 /** 管理员配置的评审仓库；路径逐行保存，输入校验禁止换行符。 */
 @Data
@@ -17,4 +18,7 @@ public class RepositoryProfileEntity {
     private String url;
     private String standardPaths;
     private String specPaths;
+    private String reviewPrompt;
+    @ToString.Exclude
+    private String webhookSecret;
 }

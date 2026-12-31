@@ -29,6 +29,11 @@ public class RepositoryProfileController {
         return Result.success(profiles.update(id,request));
     }
 
+    @PostMapping("/repositories/{id}/webhook-secret")
+    public Result<RepositoryProfile> rotateWebhookSecret(@PathVariable long id) {
+        return Result.success(profiles.rotateWebhookSecret(id));
+    }
+
     @GetMapping("/repositories/{id}/skills/{slot}")
     public Result<RepositoryProfile.Skill> skill(@PathVariable long id,@PathVariable String slot) {
         return Result.success(profiles.skill(id,slot));

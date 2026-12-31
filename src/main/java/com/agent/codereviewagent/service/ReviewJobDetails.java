@@ -92,9 +92,11 @@ public class ReviewJobDetails {
 
     private static String changeUrl(RepositoryProfile profile, long number) {
         var uri = URI.create(profile.url());
-        if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null
-                || uri.getQuery() != null || uri.getFragment() != null || number <= 0
-                || !Set.of("github", "gitlab").contains(profile.platform())) {
+        boolean trustedScheme = "https".equalsIgnoreCase(uri.getScheme())
+                || ("gitlab".equals(profile.platform()) && "http".equalsIgnoreCase(uri.getScheme()));
+        if (!trustedScheme || uri.getHost() == null || uri.getHost().isBlank()
+                || uri.getRawUserInfo() != null || uri.getRawQuery() != null || uri.getRawFragment() != null
+                || number <= 0 || !Set.of("github", "gitlab").contains(profile.platform())) {
             throw new IllegalStateException("仓库链接不可信");
         }
         return profile.url().replaceAll("/+$", "") + ("github".equals(profile.platform()) ? "/pull/" : "/-/merge_requests/") + number;

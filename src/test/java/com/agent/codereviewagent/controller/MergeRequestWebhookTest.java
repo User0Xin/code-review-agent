@@ -134,6 +134,20 @@ class MergeRequestWebhookTest {
     }
 
     @Test
+    void reopeningAMergeRequestStartsAReviewWhenTheDiffIsReady() throws Exception {
+        GITLAB.readyWith("reopen789");
+
+        postWebhook(payload("reopen", null));
+
+        assertThat(records.findByMergeRequest(9, 3)).singleElement().satisfies(record -> {
+            assertThat(record.getOutcome()).isEqualTo("SUCCESS");
+            assertThat(record.getTrigger()).isEqualTo("reopen");
+            assertThat(record.getHeadSha()).isEqualTo("reopen789");
+        });
+        assertThat(REVIEWER.calls).isEqualTo(1);
+    }
+
+    @Test
     void anUpdateWithoutNewCodeDoesNothing() throws Exception {
         postWebhook(updatePayload(null));
 

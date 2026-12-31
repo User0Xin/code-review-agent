@@ -136,7 +136,7 @@
 | --- | --- |
 | `job` | 保留现有 WorkbenchJob 的字段形状。id/repositoryId/number 为整数；status 为 QUEUED/RUNNING/SUCCEEDED/FAILED；source 为 manual/webhook；headSha 为已有任务保存的字符串；message、finishedAt 可空。详情中的 message 也须安全映射，不能原样透传未知旧文本。 |
 | `job.createdAt/finishedAt` | ISO-8601 UTC 字符串，前者非空；不新增或伪造开始时间。 |
-| `repository` | id 为本地 ID；platform 为 github/gitlab；fullName 为经核对的仓库全名；url 为登记的可信 HTTPS 仓库 URL。均非空。 |
+| `repository` | id 为本地 ID；platform 为 github/gitlab；fullName 为经核对的仓库全名；url 为登记的可信仓库 URL（GitHub 仅限 HTTPS；GitLab 为 HTTPS 或服务端 `GITLAB_BASE_URL` 配置为 HTTP 时的同源 HTTP 仓库链接）。均非空。 |
 | `changeUrl` | string，非空；后端从可信仓库 URL 与正整数编号生成的平台合并请求链接。 |
 | `diff.headSha/baseSha/startSha` | 各为 string 或 null，完整值不截断。空值和内部等待标记 `#awaiting-diff` 转为 null，不能把标记作为 SHA 展示。 |
 | `result.availability` | 非空枚举，见下节。它说明结果记录可用性，不替代 job.status。 |
@@ -176,7 +176,7 @@
 - 部分写回后失败要准确记录失败点，不能因为代码已进入“讨论状态更新”阶段而把发布失败误标成 DISCUSSION_UPDATE。
 - PR 链接为 `<repository.url>/pull/<number>`；MR 链接为 `<repository.url>/-/merge_requests/<number>`。保留受信任 GitLab 实例路径及嵌套命名空间。
 - GitHub 讨论 key 必须先还原平台 ID：奇数链接 `#issuecomment-<key/2 向下取整>`，偶数链接 `#discussion_r<key/2>`。GitLab 可用已保存的首条 note ID 构造 `#note_<id>`。没有可靠 ID、平台类型或可信地址就返回 null；不能因为原草稿有行号就选择行评论链接，回退后类型可能已改变。
-- 不接受浏览器传入的平台 URL，不采用 webhook 或模型提供的 URL 生成导航。后端及前端只允许可信仓库同源 HTTPS 链接，无 userinfo，路径正确；外链使用 `rel="noopener noreferrer"`。无需新增任意 URL 抓取能力。
+- 不接受浏览器传入的平台 URL，不采用 webhook 或模型提供的 URL 生成导航。后端及前端只允许已登记的可信仓库同源链接（GitHub 仅限 HTTPS；GitLab 为 HTTPS 或服务端 `GITLAB_BASE_URL` 配置为 HTTP 时的同源 HTTP 仓库链接），无 userinfo、query 或 fragment，路径正确；外链使用 `rel="noopener noreferrer"`。无需新增任意 URL 抓取能力。
 
 ### 4.4 HTTP 错误矩阵
 

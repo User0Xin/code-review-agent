@@ -5,6 +5,7 @@
 .repository-dialog {
   width: min(620px, calc(100% - 24px));
   max-height: calc(100dvh - 32px);
+  overflow-y: auto;
   margin: auto;
   padding: 0;
   border: 0;
@@ -217,6 +218,66 @@ input[type='checkbox'] {
 }
 .lock-button {
   margin-left: auto;
+}
+.mono-input {
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+.webhook-fields {
+  display: grid;
+  gap: 16px;
+}
+.webhook-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.webhook-row > input {
+  flex: 1 1 260px;
+  width: auto;
+}
+.webhook-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.webhook-feedback {
+  margin: 14px 0 0;
+}
+.webhook-guide {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.webhook-guide h3 {
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.webhook-steps {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.webhook-steps li {
+  overflow-wrap: anywhere;
+}
+.webhook-steps strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.webhook-steps code {
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--wash);
+  color: var(--ink);
+  font-size: 11px;
 }
 @media (max-width: 620px) {
   .path-fields {

@@ -173,7 +173,7 @@ class DetailsFixture(Fixture):
             key = max([100, *self.comments]) + 1
             self.comments[key] = body['body']
             return 201, {'id': key}
-        return super().response(method, target, body)
+        return super().github_or_model_response(method, target, body)
 
 
 @contextmanager

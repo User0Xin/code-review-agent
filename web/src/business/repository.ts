@@ -10,13 +10,26 @@ export interface RepositoryInput {
   url: string
   standardPaths: string[]
   specPaths: string[]
+  reviewPrompt: string
 }
 export interface Repository extends RepositoryInput {
   id: number
   platform: 'github' | 'gitlab'
   remoteId: string | number
   fullName: string
+  webhookPath: string | null
+  webhookSecret: string | null
   skills: SkillState[]
+}
+export function normalizeReviewPrompt(text: string): string {
+  if (text.includes('\u0000')) {
+    throw new Error('审查规则 Prompt 不能包含空字符，且 UTF-8 长度不能超过 64 KiB')
+  }
+  const normalized = text.replace(/\r\n?/g, '\n').trim()
+  if (new TextEncoder().encode(normalized).byteLength > SKILL_LIMIT_BYTES) {
+    throw new Error('审查规则 Prompt 不能包含空字符，且 UTF-8 长度不能超过 64 KiB')
+  }
+  return normalized
 }
 export function splitPaths(text: string) {
   return [

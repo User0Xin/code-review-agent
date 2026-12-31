@@ -74,8 +74,11 @@ export function reviewUrl(
 ) {
   try {
     const base = new URL(repository.url)
+    const trustedProtocol =
+      base.protocol === 'https:' || (repository.platform === 'gitlab' && base.protocol === 'http:')
     if (
-      base.protocol !== 'https:' ||
+      !trustedProtocol ||
+      !base.hostname ||
       base.username ||
       base.password ||
       base.search ||
