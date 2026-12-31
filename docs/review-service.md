@@ -31,7 +31,7 @@ GitHub 行评论使用原生 review thread，概览评论发在 PR 会话中。�
 
 - `GITLAB_BASE_URL`：GitLab 实例根地址（支持域名、纯 IPv4 地址、多级子组仓库以及内网 `http://` 或 `https://`）；也可填写以 `/api/v4` 结尾的 API 根地址。当 `GITLAB_BASE_URL` 使用 `https://` 时，工作台仅允许登记 `https://` 仓库链接；使用 `http://` 时允许同主机同端口的 `http://` 仓库链接。
 - `GITLAB_PROJECT_ID`：未通过工作台登记时的单个被审查仓库数字项目编号；工作台已登记的被审查仓库按各自绑定的平台数字 ID 独立路由。
-- `GITLAB_TOKEN`：审查服务专用账号的访问令牌，需具备 API 及被审查仓库的读取、评论、解决讨论、创建源分支与提交、创建合并请求权限。审查服务用令牌查询自己的账号，排除该账号的讨论回复。
+- `GITLAB_TOKEN`：审查服务专用账号的访问令牌（支持个人/项目/群组访问令牌 `PRIVATE-TOKEN` 及 OAuth2 访问令牌 `Authorization: Bearer`），需具备 API 及被审查仓库的读取、评论、解决讨论、创建源分支与提交、创建合并请求权限。审查服务用令牌查询自己的账号，排除该账号的讨论回复。
 - `GITLAB_CA_CERT_PATH`（`review.gitlab.ca-cert-path`）：可选。内网 GitLab 使用私有 CA 或自签 X.509 证书且未开启跳过校验时，指定本地 PEM 格式证书文件路径（支持单张或多张证书链），在保留主机名/IP SAN 校验的前提下信任该证书；路径或 PEM 无效时启动快速失败。
 - `GITLAB_SKIP_TLS_VERIFY`（`review.gitlab.skip-tls-verify`）：可选，默认 `false`。设为 `true` 时，仅对 GitLab 出站适配器（含合并请求审查与编码规范修订）跳过服务端证书链与主机名/纯 IP SAN 校验，启动时记录一条 `WARN` 日志；不会修改 JVM 全局默认 `SSLContext`，GitHub 与模型服务连接仍严格校验 TLS。
 - `OPENAI_BASE_URL`：OpenAI 兼容模型服务根地址。本项目配置会追加 `/v1/chat/completions`，这里填写到主机及端口，避免重复 `/v1`。

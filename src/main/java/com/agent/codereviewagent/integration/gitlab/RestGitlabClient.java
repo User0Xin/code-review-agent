@@ -15,7 +15,6 @@ import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -379,15 +378,9 @@ public class RestGitlabClient implements GitlabClient {
         }
         String base = properties.getBaseUrl().replaceAll("/+$", "");
         if (!base.endsWith("/api/v4")) { base += "/api/v4"; }
-        HttpRequest request = HttpRequest.newBuilder(URI.create(base + path))
-                .timeout(properties.getRequestTimeout())
-                .header("PRIVATE-TOKEN", properties.getToken())
-                .header("Content-Type", "application/json")
-                .method(method, payload == null ? HttpRequest.BodyPublishers.noBody()
-                        : HttpRequest.BodyPublishers.ofString(payload.toString(), StandardCharsets.UTF_8))
-                .build();
         try {
-            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            HttpResponse<String> response = GitlabHttpClients.send(http, properties, method,
+                    URI.create(base + path), payload == null ? null : payload.toString());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 throw new GitlabRequestException(response.statusCode(), response.body());
             }

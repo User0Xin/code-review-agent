@@ -12,7 +12,10 @@ import javax.net.ssl.X509ExtendedTrustManager;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.Socket;
+import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -37,6 +40,26 @@ public final class GitlabHttpClients {
     private static final String PEM_END = "-----END CERTIFICATE-----";
 
     private GitlabHttpClients() {
+    }
+
+    /**
+     * 同时携带 PRIVATE-TOKEN 与 Authorization: Bearer，单次请求即可兼容 GitLab 个人/项目/群组访问令牌与 OAuth2 访问令牌（如 glab 登录令牌），
+     * 且不在 401 时重放非幂等写请求。
+     */
+    public static HttpResponse<String> send(HttpClient http, GitlabProperties properties,
+                                            String method, URI uri, String jsonBody)
+            throws IOException, InterruptedException {
+        String raw = properties.getToken().trim();
+        String token = raw.regionMatches(true, 0, "Bearer ", 0, 7) ? raw.substring(7).trim() : raw;
+        HttpRequest request = HttpRequest.newBuilder(uri)
+                .timeout(properties.getRequestTimeout())
+                .header("PRIVATE-TOKEN", token)
+                .header("Authorization", "Bearer " + token)
+                .header("Content-Type", "application/json")
+                .method(method, jsonBody == null ? HttpRequest.BodyPublishers.noBody()
+                        : HttpRequest.BodyPublishers.ofString(jsonBody, StandardCharsets.UTF_8))
+                .build();
+        return http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
     }
 
     public static HttpClient create(GitlabProperties properties) {

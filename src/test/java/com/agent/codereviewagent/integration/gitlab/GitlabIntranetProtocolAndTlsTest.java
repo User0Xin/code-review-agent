@@ -255,9 +255,13 @@ class GitlabIntranetProtocolAndTlsTest {
         String path = exchange.getRequestURI().getRawPath();
         int status = 200;
         String body;
-        if (!"intranet-gitlab-token".equals(exchange.getRequestHeaders().getFirst("PRIVATE-TOKEN"))) {
-            status = 403;
-            body = "{\"message\":\"forbidden\"}";
+        String privateToken = exchange.getRequestHeaders().getFirst("PRIVATE-TOKEN");
+        String bearer = exchange.getRequestHeaders().getFirst("Authorization");
+        boolean oauthAuthorized = "Bearer oauth-gitlab-token".equals(bearer);
+        boolean patAuthorized = "intranet-gitlab-token".equals(privateToken);
+        if (!patAuthorized && !oauthAuthorized) {
+            status = 401;
+            body = "{\"message\":\"401 Unauthorized\"}";
         }
         else {
             body = switch (path) {
@@ -286,5 +290,27 @@ class GitlabIntranetProtocolAndTlsTest {
     private record TlsFixture(HttpsServer server, String pem) {
         int port() { return server.getAddress().getPort(); }
         void stop() { server.stop(0); }
+    }
+
+    @Test
+    void supportsOAuthBearerTokensWhenPrivateTokenHeaderReturnsUnauthorized() throws Exception {
+        TlsFixture fixture = startHttpsGitlab("CN=127.0.0.1", null);
+        try {
+            GitlabProperties props = new GitlabProperties();
+            props.setBaseUrl("https://127.0.0.1:" + fixture.port());
+            props.setToken("oauth-gitlab-token");
+            props.setProjectId(721);
+            props.setSkipTlsVerify(true);
+            ObjectMapper json = new ObjectMapper();
+
+            RestGitlabClient rest = new RestGitlabClient(props, json);
+            GitlabRevisionClient revision = new GitlabRevisionClient(props, json);
+            assertThat(rest.resolveId("group/sub/order")).isEqualTo(721L);
+            assertThat(rest.bound(721L, "group/sub/order").defaultBranch(721L)).isEqualTo("main");
+            assertThat(revision.get(721L, 88L).iid()).isEqualTo(88L);
+        }
+        finally {
+            fixture.stop();
+        }
     }
 }
