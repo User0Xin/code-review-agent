@@ -3,6 +3,7 @@ import { nextTick, ref, watch } from 'vue'
 import RepoSelect from '@/components/RepoSelect.vue'
 import WorkIcon from '@/components/WorkIcon.vue'
 import RepoForm from './components/RepoForm.vue'
+import GitlabWebhookCard from './components/GitlabWebhookCard.vue'
 import SkillSettings from './components/SkillSettings.vue'
 import type { Repository } from '@/business/repository'
 import { useRepositories } from '@/stores/repositories'
@@ -60,6 +61,12 @@ async function startNew() {
       />
       <SkillSettings
         v-if="repositories.current"
+        :key="repositories.current.id"
+        :repository="repositories.current"
+        @changed="repositories.upsert"
+      />
+      <GitlabWebhookCard
+        v-if="repositories.current && repositories.current.platform === 'gitlab'"
         :key="repositories.current.id"
         :repository="repositories.current"
         @changed="repositories.upsert"

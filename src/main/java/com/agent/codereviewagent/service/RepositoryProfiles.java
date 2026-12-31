@@ -13,19 +13,45 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 import java.util.*;
 import java.util.stream.Collectors;
 
 /** 管理仓库配置、平台身份和指令。评审开始时生成不可变快照。 */
 @Service
 public class RepositoryProfiles {
+    public static final String GITLAB_WEBHOOK_PATH = "/gitlab/webhooks/merge-requests";
+    private static final String INVALID_REVIEW_PROMPT = "审查规则 Prompt 不能包含空字符，且 UTF-8 长度不能超过 64 KiB";
     private static final List<String> SLOTS = List.of("review","false-positive","summary");
+    private static final SecureRandom SECRET_RANDOM = new SecureRandom();
     private final RepositoryProfileMapper profiles;
     private final RepositorySkillMapper skills;
     private final RepositoryAccess access;
 
     public RepositoryProfiles(RepositoryProfileMapper profiles, RepositorySkillMapper skills, RepositoryAccess access) {
         this.profiles = profiles; this.skills = skills; this.access = access;
+    }
+
+    /** 生成 32 字节随机数经无填充 URL-safe Base64 编码的 43 位独立 Webhook 密钥。 */
+    public static String generateWebhookSecret() {
+        byte[] bytes = new byte[32];
+        SECRET_RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    /** 归一化审查规则 Prompt：空白归为 ""，换行统一 \n 并去首尾空白，拦截空字符与超过 64 KiB 的文本。 */
+    public static String normalizeReviewPrompt(String reviewPrompt) {
+        if (reviewPrompt == null) {
+            return "";
+        }
+        if (reviewPrompt.indexOf('\u0000') >= 0) {
+            throw new IllegalArgumentException(INVALID_REVIEW_PROMPT);
+        }
+        String normalized = reviewPrompt.replace("\r\n", "\n").replace("\r", "\n").strip();
+        if (normalized.getBytes(StandardCharsets.UTF_8).length > 65536) {
+            throw new IllegalArgumentException(INVALID_REVIEW_PROMPT);
+        }
+        return normalized;
     }
 
     public List<RepositoryProfile> list() {
@@ -39,10 +65,12 @@ public class RepositoryProfiles {
     public RepositoryProfile get(long id) { return view(entity(id)); }
 
     public RepositoryProfile create(RepositoryRequest request) {
+        if (request == null) { throw new IllegalArgumentException("无效的仓库链接"); }
         var address = access.address(request.url());
         var item = new RepositoryProfileEntity();
-        applyPaths(item,request);
+        applySettings(item,request);
         item.setPlatform(address.platform()); item.setFullName(address.fullName()); item.setUrl(address.url());
+        item.setWebhookSecret("gitlab".equals(address.platform()) ? generateWebhookSecret() : null);
         // 只从受信任的平台 API 确认绑定的数字身份，不从浏览器接收。
         item.setRemoteId(access.resolve(address));
         if (profiles.register(item) != 1) { throw new IllegalArgumentException("该仓库已存在"); }
@@ -51,17 +79,33 @@ public class RepositoryProfiles {
 
     @Transactional
     public RepositoryProfile update(long id, RepositoryRequest request) {
+        if (request == null) { throw new IllegalArgumentException("无效的仓库链接"); }
         var item = entity(id);
         var address = access.address(request.url());
         if (!address.url().equalsIgnoreCase(item.getUrl())) { throw new IllegalArgumentException("已登记仓库的身份不能修改"); }
-        applyPaths(item,request);
-        profiles.updateById(item);
-        return view(item);
+        applySettings(item,request);
+        profiles.updateSettings(id, item.getStandardPaths(), item.getSpecPaths(), item.getReviewPrompt());
+        return get(id);
     }
 
-    private static void applyPaths(RepositoryProfileEntity item, RepositoryRequest request) {
+    @Transactional
+    public RepositoryProfile rotateWebhookSecret(long id) {
+        var item = entity(id);
+        if (!"gitlab".equals(item.getPlatform())) {
+            throw new IllegalArgumentException("仅 GitLab 仓库支持独立 Webhook 密钥");
+        }
+        String next;
+        do {
+            next = generateWebhookSecret();
+        } while (next.equals(item.getWebhookSecret()));
+        profiles.updateWebhookSecret(id, next);
+        return get(id);
+    }
+
+    private static void applySettings(RepositoryProfileEntity item, RepositoryRequest request) {
         item.setStandardPaths(String.join("\n",ReviewDocuments.validate(request.standardPaths())));
         item.setSpecPaths(String.join("\n",ReviewDocuments.validate(request.specPaths())));
+        item.setReviewPrompt(normalizeReviewPrompt(request.reviewPrompt()));
     }
 
     public RepositoryProfile.Skill skill(long id,String slot) {
@@ -122,7 +166,19 @@ public class RepositoryProfiles {
         var statuses = SLOTS.stream().map(slot -> available.stream().filter(s -> s.slot().equals(slot)).findFirst()
                 .map(s -> new RepositoryProfile.SkillStatus(slot,true,s.enabled()))
                 .orElse(new RepositoryProfile.SkillStatus(slot,false,false))).toList();
-        return new RepositoryProfile(item.getId(),item.getPlatform(),item.getRemoteId(),item.getFullName(),item.getUrl(),
-                item.getStandardPaths().lines().toList(),item.getSpecPaths().lines().toList(),statuses);
+        boolean gitlab = "gitlab".equals(item.getPlatform());
+        String prompt = item.getReviewPrompt() == null ? "" : item.getReviewPrompt();
+        return new RepositoryProfile(
+                item.getId(),
+                item.getPlatform(),
+                item.getRemoteId(),
+                item.getFullName(),
+                item.getUrl(),
+                Objects.toString(item.getStandardPaths(), "").lines().toList(),
+                Objects.toString(item.getSpecPaths(), "").lines().toList(),
+                prompt,
+                gitlab ? GITLAB_WEBHOOK_PATH : null,
+                gitlab ? item.getWebhookSecret() : null,
+                statuses);
     }
 }

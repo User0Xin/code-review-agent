@@ -33,10 +33,14 @@ public class RestGitlabClient implements GitlabClient {
     private final Long boundProject;
     private Long currentUserId;
 
-    @org.springframework.beans.factory.annotation.Autowired
     public RestGitlabClient(GitlabProperties properties, ObjectMapper json) {
-        this(properties, json, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10))
-                .version(HttpClient.Version.HTTP_1_1).build(), null);
+        this(properties, json, GitlabHttpClients.create(properties), null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public RestGitlabClient(GitlabProperties properties, ObjectMapper json,
+                            @org.springframework.beans.factory.annotation.Qualifier("gitlabHttpClient") HttpClient http) {
+        this(properties, json, http, null);
     }
     private RestGitlabClient(GitlabProperties properties, ObjectMapper json, HttpClient http, Long boundProject) {
         this.properties = properties;
