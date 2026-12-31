@@ -29,9 +29,11 @@ GitHub 行评论使用原生 review thread，概览评论发在 PR 会话中。�
 
 ### GitLab 与模型
 
-- `GITLAB_BASE_URL`：GitLab 实例根地址；也可填写以 `/api/v4` 结尾的 API 根地址。
-- `GITLAB_PROJECT_ID`：唯一被审查仓库的数字项目编号。
-- `GITLAB_TOKEN`：审查服务专用账号的访问令牌，需具备 API 及该项目的读取、评论、解决讨论、创建源分支与提交、创建合并请求权限。服务用令牌查询自己的账号，排除该账号的讨论回复。
+- `GITLAB_BASE_URL`：GitLab 实例根地址（支持域名、纯 IPv4 地址、多级子组仓库以及内网 `http://` 或 `https://`）；也可填写以 `/api/v4` 结尾的 API 根地址。当 `GITLAB_BASE_URL` 使用 `https://` 时，工作台仅允许登记 `https://` 仓库链接；使用 `http://` 时允许同主机同端口的 `http://` 仓库链接。
+- `GITLAB_PROJECT_ID`：未通过工作台登记时的单个被审查仓库数字项目编号；工作台已登记的被审查仓库按各自绑定的平台数字 ID 独立路由。
+- `GITLAB_TOKEN`：审查服务专用账号的访问令牌，需具备 API 及被审查仓库的读取、评论、解决讨论、创建源分支与提交、创建合并请求权限。审查服务用令牌查询自己的账号，排除该账号的讨论回复。
+- `GITLAB_CA_CERT_PATH`（`review.gitlab.ca-cert-path`）：可选。内网 GitLab 使用私有 CA 或自签 X.509 证书且未开启跳过校验时，指定本地 PEM 格式证书文件路径（支持单张或多张证书链），在保留主机名/IP SAN 校验的前提下信任该证书；路径或 PEM 无效时启动快速失败。
+- `GITLAB_SKIP_TLS_VERIFY`（`review.gitlab.skip-tls-verify`）：可选，默认 `false`。设为 `true` 时，仅对 GitLab 出站适配器（含合并请求审查与编码规范修订）跳过服务端证书链与主机名/纯 IP SAN 校验，启动时记录一条 `WARN` 日志；不会修改 JVM 全局默认 `SSLContext`，GitHub 与模型服务连接仍严格校验 TLS。
 - `OPENAI_BASE_URL`：OpenAI 兼容模型服务根地址。本项目配置会追加 `/v1/chat/completions`，这里填写到主机及端口，避免重复 `/v1`。
 - `OPENAI_API_KEY`：模型服务凭据。
 - `OPENAI_MODEL`：服务实际提供的模型名称。
@@ -89,11 +91,11 @@ X-Gitlab-Event: Merge Request Hook
 Content-Type: application/json
 ```
 
-服务处理 `object_kind=merge_request` 且 `action=open`，以及带非空 `oldrev` 的 `action=update`。只改标题、描述或指派人等没有新代码的更新不触发审查。配置了项目编号后，其他项目的事件被忽略。
+审查服务处理 `object_kind=merge_request` 且 `action=open`、`action=reopen`，以及带非空 `oldrev` 的 `action=update`。只改标题、描述或指派人等没有新代码的更新不触发审查。未登记单仓模式下配置了项目编号后，其他项目的事件被忽略。
 
 服务按 webhook 的 `last_commit.id` 核对 diff，并用 `head_sha`、`base_sha`、`start_sha` 三个提交标识固定本次 diff version；模型审查后再次核对完整版本，即使源分支提交未变、目标分支改变导致 diff 改变，也会停止写回。过大的或被截断的 diff 按失败处理。可挂行的发现写成行讨论；GitLab 明确拒绝行位置时回退为单独概览讨论。其他写回失败保留已经成功写回的发现，并说明未写上的数量。
 
-未登记到工作台的原有 GitLab 仓库同步处理，入口超时应覆盖文件读取和模型调用耗时。HTTP 200 表示事件已处理，不表示审查一定成功。设置 `REVIEW_GITLAB_WEBHOOK_SECRET` 后端点会校验 `X-Gitlab-Token`；未设置时仅原有模式保留原行为，部署入口应通过内网或反向代理限制访问。已登记仓库必须配置该密钥才能通过 webhook 排队；HTTP 202 表示受理，结果可在工作台及合并请求中查看。
+未登记到工作台的原有 GitLab 仓库同步处理，入口超时应覆盖文件读取和模型调用耗时。HTTP 200 表示事件已处理，不表示审查一定成功。设置 `REVIEW_GITLAB_WEBHOOK_SECRET` 后端点会校验 `X-Gitlab-Token`；未设置时仅原有未登记模式保留原行为，部署入口应通过内网或反向代理限制访问。工作台中已登记的 GitLab 被审查仓库优先按该仓库独立的 Webhook 密钥常量时间校验 `X-Gitlab-Token`（仅当该仓库未设置独立密钥时才回退 `REVIEW_GITLAB_WEBHOOK_SECRET`，两者皆空返回 HTTP 503，不匹配返回 HTTP 403；在工作台重新生成密钥后旧密钥立即失效）；验签通过的触发事件进入异步队列去重并返回 HTTP 202 表示受理，结果可在工作台及合并请求中查看。
 
 ## 三份随包发布的指令
 
@@ -101,7 +103,7 @@ Content-Type: application/json
 - [误报判定指令](../src/main/resources/skills/false-positive/SKILL.md)：每条候选发现独立判定，阅读全部外部回复的最终态度，输出布尔结论和一句理由。
 - [总结指令](../src/main/resources/skills/summary/SKILL.md)：总结时归类，输出原文精确替换片段、依据的发现 ID 和理由。新文本跟随原文件语言，看不出时用中文。
 
-服务将对应指令全文作为系统消息注入；模型输出必须符合固定 JSON 结构。服务再次检查路径、字段、发现资格、阈值和原文唯一性。只修改已有规范文件的局部段落，不新建规范文件。对不上的替换保持未总结，合格替换可以继续提交；修订标题和按文件组织的描述为中文。
+审查服务将对应指令文档全文作为系统消息注入；若工作台为该被审查仓库配置了非空的自然语言「审查规则 Prompt」，仅在 `review` 审查执行阶段向系统消息末尾追加该仓库的审查规则与不可覆盖的 JSON 输出契约护栏（不影响文档路径选择、误报判定和总结指令）。模型输出必须符合固定 JSON 结构。审查服务再次检查路径、字段、发现资格、阈值和原文唯一性。只修改已有编码规范文件的局部段落，不新建编码规范文件。对不上的替换保持未总结，合格替换可以继续提交；修订标题和按文件组织的描述为中文。
 
 指令位于 `src/main/resources/skills/`，随 JAR 发布；修改后需要重新构建并部署。
 
