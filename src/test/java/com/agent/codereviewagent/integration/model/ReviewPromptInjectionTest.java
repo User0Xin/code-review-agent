@@ -13,6 +13,7 @@ import com.agent.codereviewagent.service.ReviewPolicy;
 import com.agent.codereviewagent.service.RevisionClient;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatModel;
@@ -35,6 +36,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.when;
 
 /** 验证审查规则 Prompt 的精确注入位置、非审查环节零污染、无规范文档独立生效、防越权护栏及多仓库隔离。 */
@@ -58,6 +60,12 @@ class ReviewPromptInjectionTest {
     @MockitoBean private ChatModel model;
 
     private record ModelCall(String task, String systemMessage, JsonNode input) {}
+
+    @BeforeEach
+    void publishingReceipts() {
+        doCallRealMethod().when(gitlab).publishLine(anyLong(), anyLong(), any(), any(), any(), any(), any());
+        doCallRealMethod().when(github).publishLine(anyLong(), anyLong(), any(), any(), any(), any(), any());
+    }
 
     @Test
     void injectsReviewPromptOnlyIntoReviewTaskWhileKeepingPickersFalsePositiveAndSummaryUntouched() {
