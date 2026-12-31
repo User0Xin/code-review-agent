@@ -93,7 +93,7 @@ npm --prefix web run dev
 | `REVIEW_GITHUB_WEBHOOK_SECRET` | 空 | GitHub 入站 Webhook HMAC-SHA256 签名密钥（`X-Hub-Signature-256`） |
 | `REVIEW_GITHUB_REPOSITORY` / `REVIEW_GITHUB_REPOSITORY_ID` | `User0Xin/code-review-agent` / `1418627378` | 未在工作台登记时的单仓库兼容目标名称与数字 ID |
 | `GITLAB_BASE_URL` | 空 | GitLab 实例根地址（或 `/api/v4` 地址），支持域名、纯 IPv4 及内网 `http://` 或 `https://` |
-| `GITLAB_TOKEN` | 空 | GitLab 审查服务专用账号令牌（需 API、读取仓库、评论、解决讨论、创建分支/提交与创建合并请求权限） |
+| `GITLAB_TOKEN` | 空 | GitLab 审查服务专用账号令牌（兼容个人/项目访问令牌与 OAuth2 访问令牌；需 API、读取仓库、评论、解决讨论、创建分支/提交与创建合并请求权限） |
 | `GITLAB_CA_CERT_PATH`（`review.gitlab.ca-cert-path`） | 空 | 内网 GitLab 私有 CA 或自签 X.509 PEM 证书路径（保留主机名/IP SAN 校验，无效路径启动快速失败） |
 | `GITLAB_SKIP_TLS_VERIFY`（`review.gitlab.skip-tls-verify`） | `false` | 设为 `true` 时仅对 GitLab 出站客户端跳过证书链与纯 IP SAN 校验，不影响 GitHub 与模型服务 TLS |
 | `REVIEW_GITLAB_WEBHOOK_SECRET`（`review.gitlab.webhook-secret`） | 空 | GitLab 全局回退与未登记单仓模式的 `X-Gitlab-Token` 密钥；**工作台已登记的 GitLab 被审查仓库优先使用各自自动生成的独立 Webhook 密钥** |

@@ -11,7 +11,6 @@ import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -166,13 +165,9 @@ public class GitlabRevisionClient implements RevisionClient {
         }
         String base = properties.getBaseUrl().replaceAll("/+$", "");
         if (!base.endsWith("/api/v4")) { base += "/api/v4"; }
-        HttpRequest request = HttpRequest.newBuilder(URI.create(base + path))
-                .timeout(properties.getRequestTimeout()).header("PRIVATE-TOKEN", properties.getToken())
-                .header("Content-Type", "application/json")
-                .method(method, body == null ? HttpRequest.BodyPublishers.noBody()
-                        : HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8)).build();
         try {
-            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            HttpResponse<String> response = GitlabHttpClients.send(http, properties, method,
+                    URI.create(base + path), body == null ? null : body.toString());
             if (allowNotFound && response.statusCode() == 404) { return response; }
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 throw new IllegalStateException("GitLab 修订接口请求失败，HTTP " + response.statusCode());
